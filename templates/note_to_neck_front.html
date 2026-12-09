@@ -1,0 +1,121 @@
+<!-- Subdeck 2 "Note to Neck" — FRONT (Reverse Card).
+     Auto-plays {{AudioTag}} on load, prompts only {{NoteDisplay}}, and
+     requires clicking ALL fretboard positions matching that note (pitch class)
+     with a live found/total counter (e.g. 2/6 -> 3/6). -->
+<div class="gf-card gf-front-n2k">
+  <!--GF:STYLES-->
+  <!--GF:SHARED_JS-->
+
+  <div class="gf-fields" hidden>
+    <span hidden data-k="positionId">{{PositionId}}</span>
+    <span hidden data-k="pitchClass">{{PitchClassIndex}}</span>
+    <span hidden data-k="noteDisplay">{{NoteDisplay}}</span>
+  </div>
+
+  <div id="gf-audio-tag">{{AudioTag}}</div>
+
+  <p class="gf-prompt"><span class="gf-prompt-note">{{NoteDisplay}}</span></p>
+
+  <div class="gf-neck"></div>
+
+  <div class="gf-pill-row">
+    <span class="gf-progress-pill"></span>
+    <span class="gf-confirm-pill" hidden></span>
+  </div>
+
+  <script>
+  (() => {
+    "use strict";
+    const cards = document.querySelectorAll(".gf-card.gf-front-n2k");
+    const root = (document.currentScript && document.currentScript.closest(".gf-card"))
+      || cards[cards.length - 1];
+    if (!root) return;
+
+    const field = (k) => {
+      const el = root.querySelector('[data-k="' + k + '"]');
+      return el ? el.textContent.trim() : "";
+    };
+
+    const target = {
+      pid: field("positionId"),
+      pc: Number(field("pitchClass")),
+      noteDisplay: field("noteDisplay")
+    };
+
+    // Collect every (string, fret) on frets 0..12 matching target pitch class.
+    const allTargets = [];
+    for (let s = 6; s >= 1; s--) {
+      for (let f = 0; f <= 12; f++) {
+        if ((GF.OPEN_MIDI[s] + f) % 12 === target.pc) {
+          allTargets.push({ s, f });
+        }
+      }
+    }
+    const totalCount = allTargets.length;
+    const foundKeys = new Set();
+
+    const mount = root.querySelector(".gf-neck");
+    const progressEl = root.querySelector(".gf-progress-pill");
+    const confirmEl = root.querySelector(".gf-confirm-pill");
+
+    function foundList() {
+      const list = [];
+      foundKeys.forEach((key) => {
+        const parts = key.split(":");
+        list.push({ s: Number(parts[0]), f: Number(parts[1]) });
+      });
+      return list;
+    }
+
+    function updateProgress() {
+      const found = foundKeys.size;
+      if (found >= totalCount) {
+        progressEl.textContent = "\u2713 " + found + "/" + totalCount;
+        progressEl.classList.add("is-complete");
+      } else {
+        progressEl.textContent = found + "/" + totalCount;
+        progressEl.classList.remove("is-complete");
+      }
+    }
+
+    const board = GF.buildFretboard({
+      mount: mount,
+      interactive: true,
+      zoomToggle: true,
+      onFretClick: (s, f) => {
+        const midi = GF.OPEN_MIDI[s] + f;
+        board.pluck(s, f);
+        GF.AudioController.playMidi(midi);
+
+        const isCorrect = (midi % 12) === target.pc;
+        const state = GF.getAttempt(target.pid) || { attempts: 0, solved: false };
+        state.attempts += 1;
+
+        if (isCorrect) {
+          const key = s + ":" + f;
+          const isNew = !foundKeys.has(key);
+          if (isNew) {
+            foundKeys.add(key);
+            board.setFound(foundList());
+            board.cellFlash(s, f, true);
+          }
+          const info = GF.noteInfo(midi);
+          confirmEl.hidden = false;
+          confirmEl.textContent = "\u2713 " + info.scientific +
+            " \u2014 String " + s + ", Fret " + f;
+          if (foundKeys.size >= totalCount) {
+            state.solved = true;
+          }
+          updateProgress();
+        } else {
+          board.cellFlash(s, f, false);
+        }
+
+        GF.saveAttempt(target.pid, state);
+      }
+    });
+
+    updateProgress();
+  })();
+  </script>
+</div>

@@ -1,0 +1,455 @@
+/* ============================================================================
+   Electric Guitar Fretboard Anki — shared card styles
+   Inlined into genanki.Model(css=...) by scripts/03_build_apkg.py.
+   Transparent containers on Anki's native Light/Dark background, responsive
+   mobile/desktop layout, 12-note pad, shake/pulse/beacon states.
+   Vanilla CSS only — no frameworks.
+   ========================================================================== */
+
+/* ---------- Theme variables (Light) ---------- */
+.gf-card {
+  --gf-bg: transparent;
+  --gf-panel: transparent;
+  --gf-panel-border: #d0d7de;
+  --gf-text: #1f2328;
+  --gf-text-muted: #59636e;
+  --gf-accent: #0969da;
+  --gf-accent-soft: #ddf4ff;
+  --gf-correct: #1a7f37;
+  --gf-correct-bg: #dafbe1;
+  --gf-wrong: #cf222e;
+  --gf-wrong-bg: #ffebe9;
+  --gf-pill-bg: #1f2328;
+  --gf-pill-text: #ffffff;
+  --gf-button-bg: #f6f8fa;
+  --gf-button-border: #d0d7de;
+  --gf-button-text: #24292f;
+  --gf-button-hover: #eaeef2;
+  --gf-beacon: #ffd33d;
+  --gf-beacon-glow: rgba(255, 211, 61, 0.85);
+  --gf-ring-unison: #bf8700;
+  --gf-ring-up: #0969da;
+  --gf-ring-down: #8250df;
+  --gf-string-badge: #6e7681;
+  --gf-string-badge-active: #ffd33d;
+
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: var(--gf-text);
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  line-height: 1.4;
+}
+
+.gf-card *, .gf-card *::before, .gf-card *::after { box-sizing: border-box; }
+
+/* Remove all container boxes/shadows/borders so guitar sits directly on Anki's canvas */
+.card,
+.gf-card,
+.gf-wrapper,
+.gf-neck-container,
+.gf-svg-wrap,
+.gf-neck-scroll {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+/* Pure black background in Anki dark mode (no dark blue-gray) */
+body.nightMode,
+body.night_mode,
+.card.nightMode,
+.card.night_mode,
+.answercard.nightMode,
+.answercard.night_mode {
+  background: #000000 !important;
+  background-color: #000000 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  html, body, .card {
+    background: #000000 !important;
+    background-color: #000000 !important;
+  }
+}
+
+/* ---------- Theme variables (Dark) ---------- */
+body.nightMode .gf-card,
+.card.nightMode .gf-card,
+.night_mode .gf-card,
+.answercard.nightMode .gf-card,
+.answercard.night_mode .gf-card,
+.gf-card.dark {
+  --gf-bg: #000000;
+  --gf-panel: #000000;
+  --gf-panel-border: #2a2a2a;
+  --gf-text: #f0f6fc;
+  --gf-text-muted: #9a9a9a;
+  --gf-accent: #58a6ff;
+  --gf-accent-soft: rgba(88, 166, 255, 0.14);
+  --gf-correct: #3fb950;
+  --gf-correct-bg: rgba(63, 185, 80, 0.18);
+  --gf-wrong: #f85149;
+  --gf-wrong-bg: rgba(248, 81, 73, 0.18);
+  --gf-pill-bg: #f0f6fc;
+  --gf-pill-text: #000000;
+  --gf-button-bg: #111111;
+  --gf-button-border: #2a2a2a;
+  --gf-button-text: #f0f6fc;
+  --gf-button-hover: #1e1e1e;
+  --gf-beacon: #f0c000;
+  --gf-beacon-glow: rgba(240, 192, 0, 0.85);
+  --gf-ring-unison: #d29922;
+  --gf-ring-up: #58a6ff;
+  --gf-ring-down: #bc8cff;
+  --gf-string-badge: #8b949e;
+  --gf-string-badge-active: #f0c000;
+}
+
+@media (prefers-color-scheme: dark) {
+  .gf-card {
+    --gf-bg: #000000;
+    --gf-panel: #000000;
+    --gf-panel-border: #2a2a2a;
+    --gf-text: #f0f6fc;
+    --gf-text-muted: #9a9a9a;
+    --gf-accent: #58a6ff;
+    --gf-accent-soft: rgba(88, 166, 255, 0.14);
+    --gf-correct: #3fb950;
+    --gf-correct-bg: rgba(63, 185, 80, 0.18);
+    --gf-wrong: #f85149;
+    --gf-wrong-bg: rgba(248, 81, 73, 0.18);
+    --gf-pill-bg: #f0f6fc;
+    --gf-pill-text: #000000;
+    --gf-button-bg: #111111;
+    --gf-button-border: #2a2a2a;
+    --gf-button-text: #f0f6fc;
+    --gf-button-hover: #1e1e1e;
+    --gf-beacon: #f0c000;
+    --gf-beacon-glow: rgba(240, 192, 0, 0.85);
+    --gf-ring-unison: #d29922;
+    --gf-ring-up: #58a6ff;
+    --gf-ring-down: #bc8cff;
+    --gf-string-badge: #8b949e;
+    --gf-string-badge-active: #f0c000;
+  }
+}
+
+/* ---------- Prompt / header ---------- */
+.gf-prompt {
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 2px 0 10px;
+  color: var(--gf-text);
+}
+
+.gf-prompt .gf-prompt-note {
+  color: var(--gf-accent);
+  white-space: nowrap;
+}
+
+/* ---------- Toolbar (Fit / Zoom on mobile only) ---------- */
+.gf-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.gf-zoom-btn,
+.gf-zoom-toggle {
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--gf-button-border);
+  background: var(--gf-button-bg);
+  color: var(--gf-button-text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gf-zoom-btn:active,
+.gf-zoom-toggle:active { background: var(--gf-button-hover); }
+
+@media (min-width: 640px) {
+  .gf-toolbar { display: none; }
+  .gf-zoom-btn,
+  .gf-zoom-toggle { display: none; }
+}
+
+/* ---------- Neck scroll container & SVG ---------- */
+.gf-neck-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.gf-neck-scroll svg.gf-neck-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+}
+
+.gf-neck-scroll.gf-zoomed svg.gf-neck-svg {
+  min-width: 900px;
+  width: 900px;
+}
+
+/* ---------- Tappable hitboxes ---------- */
+.gf-hitbox {
+  fill: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gf-hitbox:hover { fill: rgba(128, 128, 128, 0.10); }
+
+/* ---------- Beacon dot (target position) ---------- */
+.gf-beacon-dot {
+  fill: var(--gf-beacon);
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.gf-beacon-halo {
+  fill: none;
+  stroke: var(--gf-beacon-glow);
+  stroke-width: 3;
+  pointer-events: none;
+  animation: gf-beacon-pulse 1.6s ease-in-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+@keyframes gf-beacon-pulse {
+  0%, 100% { opacity: 0.9; transform: scale(1); }
+  50%      { opacity: 0.35; transform: scale(1.35); }
+}
+
+/* ---------- Anchor rings (unison / octave neighbors) ---------- */
+.gf-anchor-ring {
+  fill: none;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.gf-anchor-ring.gf-relation-unison      { stroke: var(--gf-ring-unison); }
+.gf-anchor-ring.gf-relation-octave_up   { stroke: var(--gf-ring-up); }
+.gf-anchor-ring.gf-relation-octave_down { stroke: var(--gf-ring-down); }
+
+.gf-found-dot {
+  fill: var(--gf-correct);
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+/* ---------- String number badges (subtle glow on target string only) ---------- */
+.gf-string-badge {
+  fill: var(--gf-string-badge);
+  opacity: 0.82;
+  pointer-events: none;
+}
+
+.gf-string-badge-text {
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: #ffffff;
+  pointer-events: none;
+}
+
+.gf-string-badge.gf-badge-active {
+  fill: var(--gf-string-badge-active);
+  opacity: 1;
+  filter: drop-shadow(0 0 4px var(--gf-beacon-glow));
+  animation: gf-badge-glow 1.8s ease-in-out infinite;
+}
+
+.gf-string-badge.gf-badge-active + .gf-string-badge-text,
+.gf-string-badge-active ~ .gf-string-badge-text { fill: #1f2328; }
+
+@keyframes gf-badge-glow {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.65; }
+}
+
+/* ---------- Fret cell feedback (correct / wrong flashes) ---------- */
+.gf-cell-correct {
+  fill: rgba(35, 134, 54, 0.35);
+  stroke: var(--gf-correct);
+  stroke-width: 2;
+  pointer-events: none;
+  animation: gf-cell-fade 1.2s ease-out forwards;
+}
+
+.gf-cell-wrong {
+  fill: rgba(207, 34, 46, 0.30);
+  stroke: var(--gf-wrong);
+  stroke-width: 2;
+  pointer-events: none;
+  animation: gf-cell-fade 0.9s ease-out forwards, gf-shake 0.4s ease;
+}
+
+@keyframes gf-cell-fade {
+  0%   { opacity: 1; }
+  70%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---------- 12-note pad (Subdeck 1 Front) ---------- */
+.gf-notepad {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+
+.gf-note-btn {
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 10px 2px;
+  border-radius: 8px;
+  border: 1px solid var(--gf-button-border);
+  background: var(--gf-button-bg);
+  color: var(--gf-button-text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 80ms ease;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.gf-note-btn .gf-note-alt {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 400;
+  color: var(--gf-text-muted);
+}
+
+.gf-note-btn:hover { background: var(--gf-button-hover); }
+.gf-note-btn:active { transform: scale(0.96); }
+
+.gf-note-btn.is-correct {
+  background: var(--gf-correct-bg);
+  border-color: var(--gf-correct);
+  color: var(--gf-correct);
+}
+
+.gf-note-btn.is-correct .gf-note-alt { color: var(--gf-correct); }
+
+.gf-note-btn.is-wrong {
+  background: var(--gf-wrong-bg);
+  border-color: var(--gf-wrong);
+  color: var(--gf-wrong);
+  animation: gf-shake 0.4s ease;
+}
+
+.gf-note-btn.is-wrong .gf-note-alt { color: var(--gf-wrong); }
+
+@keyframes gf-shake {
+  0%, 100% { transform: translateX(0); }
+  20%      { transform: translateX(-4px); }
+  40%      { transform: translateX(4px); }
+  60%      { transform: translateX(-3px); }
+  80%      { transform: translateX(3px); }
+}
+
+/* ---------- Answer / readout pills ---------- */
+.gf-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  margin: 10px 0;
+}
+
+.gf-answer-pill {
+  display: inline-block;
+  font-size: 1.05rem;
+  font-weight: 700;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--gf-pill-bg, #1f2328);
+  color: var(--gf-pill-text, #ffffff);
+  border: 1px solid var(--gf-panel-border, #d0d7de);
+  text-align: center;
+}
+
+.gf-live-readout {
+  display: inline-block;
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gf-accent);
+  background: var(--gf-accent-soft);
+  color: var(--gf-accent);
+  text-align: center;
+}
+
+.gf-confirm-pill {
+  display: inline-block;
+  font-size: 0.92rem;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--gf-correct-bg);
+  color: var(--gf-correct);
+  border: 1px solid var(--gf-correct);
+}
+
+.gf-progress-pill {
+  display: inline-block;
+  font-size: 0.95rem;
+  font-weight: 700;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gf-panel-border);
+  background: var(--gf-button-bg);
+  color: var(--gf-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gf-progress-pill.is-complete {
+  background: var(--gf-correct-bg);
+  border-color: var(--gf-correct);
+  color: var(--gf-correct);
+}
+
+#gf-audio-tag {
+  text-align: center;
+  margin-bottom: 6px;
+}
+
+/* ---------- Responsive: narrow portrait screens ---------- */
+@media (max-width: 600px) {
+  .gf-card { padding: 6px; }
+  .gf-prompt { font-size: 1.25rem; }
+  .gf-notepad { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .gf-note-btn { font-size: 0.75rem; padding: 9px 2px; }
+  .gf-note-btn .gf-note-alt { font-size: 0.62rem; }
+  .gf-answer-pill { font-size: 0.95rem; padding: 7px 14px; }
+  .gf-live-readout { font-size: 0.85rem; }
+}
+
+@media (max-width: 380px) {
+  .gf-notepad { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

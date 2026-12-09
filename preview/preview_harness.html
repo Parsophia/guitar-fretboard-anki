@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Electric Guitar Fretboard Anki — Preview Harness</title>
+  <!--
+    Standalone browser test harness (Phase 3 / Gate 3).
+    Serve the project root with:  python -m http.server 8000
+    then open:                    http://localhost:8000/preview/preview_harness.html
+    (file:// won't work — fetch() needs an HTTP origin.)
+
+    Features:
+      • Load data/fretboard_data.json and pick any String 6–1 / Fret 0–12
+      • Switch between "Neck to Note" and "Note to Neck"
+      • Flip Front / Back (Back emulates Anki: {{AudioTag}} autoplay +
+        front sessionStorage may be empty — exactly like the Card Previewer)
+      • Toggle Anki night mode (adds .nightMode to <body>)
+      • Toggle 375px mobile width
+  -->
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      background: #eef1f4;
+      color: #1f2328;
+    }
+    body.nightMode { background: #000000; color: #f0f6fc; }
+
+    .ph-controls {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 14px;
+      background: #ffffff;
+      border-bottom: 1px solid #d0d7de;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    body.nightMode .ph-controls {
+      background: #161b22;
+      border-bottom-color: #30363d;
+    }
+    .ph-controls label { font-size: 0.8rem; font-weight: 600; }
+    .ph-controls select, .ph-controls button {
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 5px 9px;
+      border-radius: 6px;
+      border: 1px solid #d0d7de;
+      background: #f6f8fa;
+      color: #1f2328;
+      cursor: pointer;
+    }
+    body.nightMode .ph-controls select, body.nightMode .ph-controls button {
+      background: #21262d;
+      border-color: #30363d;
+      color: #e6edf3;
+    }
+    .ph-info {
+      margin-left: auto;
+      font-size: 0.8rem;
+      color: #59636e;
+    }
+    body.nightMode .ph-info { color: #8b949e; }
+
+    #ph-stage-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 18px 10px 60px;
+    }
+    #ph-stage {
+      width: 100%;
+      max-width: 1080px;
+      background: transparent;
+      border-radius: 12px;
+    }
+    #ph-stage.ph-mobile {
+      width: 375px;
+      max-width: 375px;
+      outline: 2px dashed #0969da;
+      outline-offset: 6px;
+    }
+
+    #gf-audio-tag { text-align: center; margin-bottom: 4px; }
+    #gf-audio-tag audio { height: 32px; }
+
+    .ph-error {
+      margin: 40px auto;
+      max-width: 640px;
+      padding: 16px 20px;
+      border-radius: 10px;
+      background: #ffebe9;
+      border: 1px solid #cf222e;
+      color: #cf222e;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header class="ph-controls">
+    <label>String
+      <select id="sel-string">
+        <option value="6">6 — Low E (E2)</option>
+        <option value="5">5 — A (A2)</option>
+        <option value="4">4 — D (D3)</option>
+        <option value="3">3 — G (G3)</option>
+        <option value="2">2 — B (B3)</option>
+        <option value="1">1 — High e (E4)</option>
+      </select>
+    </label>
+    <label>Fret
+      <select id="sel-fret"></select>
+    </label>
+    <label>Deck
+      <select id="sel-mode">
+        <option value="neck_to_note">1. Neck to Note</option>
+        <option value="note_to_neck">2. Note to Neck</option>
+      </select>
+    </label>
+    <button id="btn-flip" type="button">Flip to Back</button>
+    <button id="btn-dark" type="button">Toggle Dark Mode</button>
+    <button id="btn-mobile" type="button">Mobile 375px</button>
+    <button id="btn-reset" type="button">Reset Attempts</button>
+    <span class="ph-info" id="ph-info">loading…</span>
+  </header>
+
+  <div id="ph-stage-wrap">
+    <main id="ph-stage"></main>
+  </div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    // Audio base for JS-triggered clicks (Front note pads, fret hitboxes,
+    // explorer). Set globally once before rendering Front or Back.
+    window.__GF_AUDIO_BASE = "../assets/processed_audio/";
+
+    const stage = document.getElementById("ph-stage");
+    const infoEl = document.getElementById("ph-info");
+    const selString = document.getElementById("sel-string");
+    const selFret = document.getElementById("sel-fret");
+    const selMode = document.getElementById("sel-mode");
+    const btnFlip = document.getElementById("btn-flip");
+    const btnDark = document.getElementById("btn-dark");
+    const btnMobile = document.getElementById("btn-mobile");
+    const btnReset = document.getElementById("btn-reset");
+
+    // Fret 0–12 options.
+    for (let f = 0; f <= 12; f++) {
+      const o = document.createElement("option");
+      o.value = String(f);
+      o.textContent = f === 0 ? "0 (Open)" : String(f);
+      selFret.appendChild(o);
+    }
+
+    let positions = [];
+    let side = "front";           // "front" | "back"
+    const templateCache = Object.create(null);
+    let cssText = "";
+    let jsText = "";
+
+    function fail(msg) {
+      stage.innerHTML = "";
+      const div = document.createElement("div");
+      div.className = "ph-error";
+      div.textContent = msg + "\n\nServe the project root over HTTP:\n" +
+        "    python -m http.server 8000\n" +
+        "then open http://localhost:8000/preview/preview_harness.html";
+      stage.appendChild(div);
+      infoEl.textContent = "error";
+    }
+
+    async function boot() {
+      try {
+        const [dataRes, cssRes, jsRes, t1, t2, t3, t4] = await Promise.all([
+          fetch("../data/fretboard_data.json"),
+          fetch("../templates/styles.css"),
+          fetch("../templates/shared_fretboard.js"),
+          fetch("../templates/neck_to_note_front.html"),
+          fetch("../templates/neck_to_note_back.html"),
+          fetch("../templates/note_to_neck_front.html"),
+          fetch("../templates/note_to_neck_back.html"),
+        ]);
+        for (const r of [dataRes, cssRes, jsRes, t1, t2, t3, t4]) {
+          if (!r.ok) throw new Error("HTTP " + r.status + " while fetching " + r.url);
+        }
+        const data = await dataRes.json();
+        positions = data.positions;
+        cssText = await cssRes.text();
+        jsText = await jsRes.text();
+        templateCache.neck_to_note_front = await t1.text();
+        templateCache.neck_to_note_back = await t2.text();
+        templateCache.note_to_neck_front = await t3.text();
+        templateCache.note_to_neck_back = await t4.text();
+        render();
+      } catch (err) {
+        fail("Harness failed to load project files: " + err.message);
+      }
+    }
+
+    function currentPosition() {
+      const s = Number(selString.value);
+      const f = Number(selFret.value);
+      return positions.find((p) => p.StringNumber === s && p.Fret === f) || null;
+    }
+
+    function fillTemplate(tpl, pos) {
+      // 1) Inline shared assets at the markers (same as 03_build_apkg.py).
+      let out = tpl
+        .replace("<!--GF:STYLES-->", "<style>\n" + cssText + "\n</style>")
+        .replace("<!--GF:SHARED_JS-->", "<script>\n" + jsText + "\n<" + "/script>");
+
+      // 2) Substitute Anki field placeholders with real dataset values.
+      //    Skip AudioTag: it is handled separately below as a real <audio>
+      //    element (the dataset's AudioTag field is the raw [sound:...] text).
+      for (const key of Object.keys(pos)) {
+        if (key === "AudioTag") continue;
+        const val = pos[key];
+        out = out.split("{{" + key + "}}").join(String(val));
+      }
+
+      // 3) Emulate Anki's native {{AudioTag}} with a real <audio> element.
+      out = out.split("{{AudioTag}}").join(
+        '<audio controls preload="auto" src="../assets/processed_audio/' +
+        pos.AudioFile + '"></audio>'
+      );
+      return out;
+    }
+
+    function render() {
+      const pos = currentPosition();
+      if (!pos) { infoEl.textContent = "no position"; return; }
+
+      const mode = selMode.value;
+      const tpl = templateCache[mode + "_" + side];
+      if (!tpl) { fail("Template not cached: " + mode + "_" + side); return; }
+
+      stage.innerHTML = fillTemplate(tpl, pos);
+
+      // Re-execute every <script> in the injected markup (innerHTML-inserted
+      // scripts do not run automatically).
+      const scripts = Array.from(stage.querySelectorAll("script"));
+      for (const old of scripts) {
+        const fresh = document.createElement("script");
+        fresh.textContent = old.textContent;
+        old.replaceWith(fresh);
+      }
+
+      // Emulate Anki's native autoplay of {{AudioTag}} whenever present
+      // (Back cards and Reverse Note-to-Neck Front card).
+      const a = stage.querySelector("#gf-audio-tag audio");
+      if (a) { const p = a.play(); if (p && p.catch) p.catch(() => {}); }
+
+      btnFlip.textContent = side === "front" ? "Flip to Back" : "Flip to Front";
+      infoEl.textContent = pos.PositionId + "  •  " + pos.NoteDisplay + "  •  " +
+        pos.ScientificPitch + "  •  " + pos.FrequencyHz.toFixed(2) + " Hz  •  " +
+        pos.AudioFile + "  •  " + side.toUpperCase();
+    }
+
+    // ---- controls ----
+    selString.addEventListener("change", render);
+    selFret.addEventListener("change", render);
+    selMode.addEventListener("change", () => { side = "front"; render(); });
+
+    btnFlip.addEventListener("click", () => {
+      side = side === "front" ? "back" : "front";
+      render();
+    });
+
+    btnDark.addEventListener("click", () => {
+      document.body.classList.toggle("nightMode");
+    });
+
+    btnMobile.addEventListener("click", () => {
+      stage.classList.toggle("ph-mobile");
+      btnMobile.textContent = stage.classList.contains("ph-mobile")
+        ? "Desktop width" : "Mobile 375px";
+    });
+
+    btnReset.addEventListener("click", () => {
+      try {
+        const keys = [];
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const k = sessionStorage.key(i);
+          if (k && k.indexOf("gf_attempt::") === 0) keys.push(k);
+        }
+        keys.forEach((k) => sessionStorage.removeItem(k));
+      } catch (e) { /* storage unavailable */ }
+      render();
+    });
+
+    boot();
+  })();
+  </script>
+</body>
+</html>

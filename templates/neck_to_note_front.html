@@ -1,0 +1,95 @@
+<!-- Subdeck 1 "Neck to Note" — FRONT.
+     The GF:STYLES and GF:SHARED_JS markers (each on its own line below) are
+     replaced by scripts/03_build_apkg.py. Card logic runs inside an IIFE. -->
+<div class="gf-card gf-front-n2n">
+  <!--GF:STYLES-->
+  <!--GF:SHARED_JS-->
+
+  <div class="gf-fields" hidden>
+    <span hidden data-k="positionId">{{PositionId}}</span>
+    <span hidden data-k="string">{{StringNumber}}</span>
+    <span hidden data-k="fret">{{Fret}}</span>
+    <span hidden data-k="midi">{{MidiNote}}</span>
+    <span hidden data-k="pitchClass">{{PitchClassIndex}}</span>
+  </div>
+
+  <div class="gf-neck"></div>
+  <div class="gf-notepad" role="group" aria-label="12 note buttons"></div>
+
+  <script>
+  (() => {
+    "use strict";
+    const cards = document.querySelectorAll(".gf-card.gf-front-n2n");
+    const root = (document.currentScript && document.currentScript.closest(".gf-card"))
+      || cards[cards.length - 1];
+    if (!root) return;
+
+    const field = (k) => {
+      const el = root.querySelector('[data-k="' + k + '"]');
+      return el ? el.textContent.trim() : "";
+    };
+
+    const target = {
+      pid: field("positionId"),
+      s: Number(field("string")),
+      f: Number(field("fret")),
+      midi: Number(field("midi")),
+      pc: Number(field("pitchClass"))
+    };
+
+    const mount = root.querySelector(".gf-neck");
+    const board = GF.buildFretboard({
+      mount: mount,
+      interactive: true,
+      beacon: { s: target.s, f: target.f },
+      zoomToggle: true,
+      onFretClick: (s, f) => {
+        const midi = GF.OPEN_MIDI[s] + f;
+        GF.AudioController.playMidi(midi);
+        board.pluck(s, f);
+      }
+    });
+
+    const pad = root.querySelector(".gf-notepad");
+    for (let pc = 0; pc < 12; pc++) {
+      const pair = GF.DUAL[pc];
+      const sharp = pair[0], flat = pair[1];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "gf-note-btn";
+      btn.dataset.pc = String(pc);
+      if (sharp === flat) {
+        btn.textContent = sharp;
+      } else {
+        btn.innerHTML = sharp + '<span class="gf-note-alt">' + flat + "</span>";
+      }
+      pad.appendChild(btn);
+    }
+
+    pad.addEventListener("click", (ev) => {
+      const btn = ev.target.closest(".gf-note-btn");
+      if (!btn) return;
+      const pc = Number(btn.dataset.pc);
+      const state = GF.getAttempt(target.pid) || { attempts: 0, wrongChoices: [], solved: false };
+      state.attempts += 1;
+
+      if (pc === target.pc) {
+        btn.classList.remove("is-wrong");
+        btn.classList.add("is-correct");
+        state.solved = true;
+        GF.AudioController.playMidi(target.midi);
+        board.pluck(target.s, target.f);
+      } else {
+        if (state.wrongChoices.indexOf(pc) === -1) state.wrongChoices.push(pc);
+        btn.classList.remove("is-correct");
+        btn.classList.add("is-wrong");
+        setTimeout(() => btn.classList.remove("is-wrong"), 450);
+        const near = GF.nearestMidiForPitchClass(pc, target.midi);
+        if (near != null) GF.AudioController.playMidi(near);
+      }
+
+      GF.saveAttempt(target.pid, state);
+    });
+  })();
+  </script>
+</div>

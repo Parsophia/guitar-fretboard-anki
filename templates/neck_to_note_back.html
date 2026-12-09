@@ -1,0 +1,86 @@
+<!-- Subdeck 1 "Neck to Note" — BACK.
+     The AudioTag field sits here ONLY so Anki auto-plays on flip.
+     JS animates the target string on render without calling playMidi()
+     on load. -->
+<div class="gf-card gf-back-n2n">
+  <!--GF:STYLES-->
+  <!--GF:SHARED_JS-->
+
+  <div class="gf-fields" hidden>
+    <span hidden data-k="string">{{StringNumber}}</span>
+    <span hidden data-k="fret">{{Fret}}</span>
+    <span hidden data-k="noteDisplay">{{NoteDisplay}}</span>
+    <span hidden data-k="scientific">{{ScientificPitch}}</span>
+  </div>
+  <script type="application/json" class="gf-neighbors">{{OctaveNeighborsJson}}</script>
+
+  <div id="gf-audio-tag">{{AudioTag}}</div>
+
+  <div class="gf-pill-row">
+    <span class="gf-answer-pill">{{NoteDisplay}} &bull; {{ScientificPitch}} &bull; String {{StringNumber}}, Fret {{Fret}}</span>
+  </div>
+
+  <div class="gf-neck"></div>
+
+  <div class="gf-pill-row">
+    <span class="gf-live-readout" hidden></span>
+  </div>
+
+  <script>
+  (() => {
+    "use strict";
+    const cards = document.querySelectorAll(".gf-card.gf-back-n2n");
+    const root = (document.currentScript && document.currentScript.closest(".gf-card"))
+      || cards[cards.length - 1];
+    if (!root) return;
+
+    const field = (k) => {
+      const el = root.querySelector('[data-k="' + k + '"]');
+      return el ? el.textContent.trim() : "";
+    };
+
+    const target = {
+      s: Number(field("string")),
+      f: Number(field("fret")),
+      noteDisplay: field("noteDisplay"),
+      scientific: field("scientific")
+    };
+
+    const answerEl = root.querySelector(".gf-answer-pill");
+    if (answerEl) {
+      answerEl.textContent = target.noteDisplay + " \u2022 " + target.scientific +
+        " \u2022 String " + target.s + ", Fret " + target.f;
+    }
+
+    let neighbors = [];
+    try {
+      const nbEl = root.querySelector(".gf-neighbors");
+      neighbors = JSON.parse((nbEl && nbEl.textContent) ? nbEl.textContent : "[]");
+    } catch (e) {
+      neighbors = [];
+    }
+    if (!Array.isArray(neighbors)) neighbors = [];
+
+    const readout = root.querySelector(".gf-live-readout");
+    const mount = root.querySelector(".gf-neck");
+
+    const board = GF.buildFretboard({
+      mount: mount,
+      interactive: true,
+      beacon: { s: target.s, f: target.f },
+      anchors: neighbors,
+      zoomToggle: true,
+      onFretClick: (s, f) => {
+        const midi = GF.OPEN_MIDI[s] + f;
+        board.pluck(s, f);
+        GF.AudioController.playMidi(midi);
+        const info = GF.noteInfo(midi);
+        readout.hidden = false;
+        readout.textContent = info.scientific + " \u2014 String " + s + ", Fret " + f;
+      }
+    });
+
+    board.pluck(target.s, target.f);
+  })();
+  </script>
+</div>

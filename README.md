@@ -2,6 +2,11 @@
 
 An offline Anki deck for memorizing the notes on an electric guitar in standard tuning (frets 0–12, all 6 strings). Every fret has real guitar audio, accidentals show both sharp and flat names (`C# / D♭`), and everything is self-contained in the `.apkg` file—no add-ons or internet connection needed.
 
+<p>
+  <img src="screenshots/horizontal.png" alt="Horizontal card view" width="550">
+  <img src="screenshots/vertical.png" alt="Vertical mobile card view" width="260">
+</p>
+
 ## Getting Started
 
 1. Download `dist/electric_guitar_fretboard.apkg`.

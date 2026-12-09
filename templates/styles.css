@@ -160,7 +160,9 @@ body.nightMode .gf-card,
 }
 
 .gf-zoom-btn,
-.gf-zoom-toggle {
+.gf-zoom-toggle,
+.gf-orient-btn,
+.gf-orientation-toggle {
   font: inherit;
   font-size: 0.8rem;
   padding: 4px 10px;
@@ -173,12 +175,25 @@ body.nightMode .gf-card,
 }
 
 .gf-zoom-btn:active,
-.gf-zoom-toggle:active { background: var(--gf-button-hover); }
+.gf-zoom-toggle:active,
+.gf-orient-btn:active,
+.gf-orientation-toggle:active { background: var(--gf-button-hover); }
 
+/* Fit/Zoom stays mobile-only; the orientation toggle stays visible at all widths. */
 @media (min-width: 640px) {
-  .gf-toolbar { display: none; }
   .gf-zoom-btn,
   .gf-zoom-toggle { display: none; }
+}
+
+/* Zoom is meaningless beside the left pad: never show it (or apply its
+   900px width rules) while Vertical mode is active. */
+.gf-card.gf-vertical .gf-zoom-btn,
+.gf-card.gf-vertical .gf-zoom-toggle { display: none !important; }
+
+.gf-card.gf-vertical .gf-neck-scroll.gf-zoomed svg.gf-neck-svg {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
 }
 
 /* ---------- Neck scroll container & SVG ---------- */
@@ -199,6 +214,62 @@ body.nightMode .gf-card,
 .gf-neck-scroll.gf-zoomed svg.gf-neck-svg {
   min-width: 900px;
   width: 900px;
+}
+
+/* ---------- Stage: horizontal stack / vertical parallel left pad ---------- */
+.gf-stage { display: block; }
+
+.gf-card.gf-vertical .gf-stage {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.gf-card.gf-vertical .gf-stage > .gf-neck {
+  flex: 1;
+  min-width: 0;
+  order: 1;
+}
+
+/* 1 column x 12 rows, in parallel on the LEFT of the neck */
+.gf-card.gf-vertical .gf-notepad {
+  order: -1;
+  flex-shrink: 0;
+  width: 64px;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  margin: 0;
+}
+
+.gf-card.gf-vertical .gf-neck-scroll { overflow-x: hidden; }
+
+@media (min-width: 641px) {
+  .gf-card.gf-vertical .gf-neck-scroll svg.gf-neck-svg {
+    max-height: 82vh;
+    width: auto;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+}
+
+/* Compact mobile fit (e.g. 375px): pad + neck with zero horizontal overflow */
+@media (max-width: 640px) {
+  .gf-card.gf-vertical .gf-neck-scroll svg.gf-neck-svg {
+    width: 100%;
+    height: auto;
+    max-height: none;
+    margin: 0 auto;
+  }
+
+  .gf-card.gf-vertical .gf-stage { gap: 8px; }
+
+  .gf-card.gf-vertical .gf-notepad {
+    width: 62px;
+    gap: 4px;
+  }
+
+  .gf-card.gf-vertical .gf-note-btn { padding: 6px 2px; }
 }
 
 /* ---------- Tappable hitboxes ---------- */

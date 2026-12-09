@@ -120,6 +120,22 @@
     try { sessionStorage.removeItem(storageKey(pid)); } catch (e) {}
   }
 
+  // ------------------------------------------------------- orientation ------
+  // Persist "gf_orientation" ("horizontal" default / "vertical"); AnkiMobile
+  // may throw on storage access, so every access is guarded.
+  function getStoredOrientation() {
+    try {
+      const v = global.localStorage ? global.localStorage.getItem("gf_orientation") : null;
+      return v === "vertical" ? "vertical" : "horizontal";
+    } catch (e) { return "horizontal"; }
+  }
+
+  function setStoredOrientation(o) {
+    try {
+      if (global.localStorage) global.localStorage.setItem("gf_orientation", o);
+    } catch (e) { /* private mode — keep orientation in memory only */ }
+  }
+
   // ------------------------------------------------------- SVG geometry ----
   // ViewBox 1370x396: traced Jackson headstock (x = 18..490), Nut (490..498),
   // Tapered Neck (498..1340), centered vertically around y = 152.
@@ -176,6 +192,10 @@
       : (stringYAtX(s, x) + stringYAtX(s + 1, x)) / 2;
     return [top, bot];
   }
+
+  // Vertical mode reuses the Horizontal geometry above verbatim inside a
+  // 90-degree rotated <g> (see createVerticalBoard), so no separate
+  // vertical constants are needed.
 
   // Traced Jackson headstock silhouette path (source viewBox 593x616),
   // transposed into horizontal Player POV via matrix(0, 0.8084, 0.8084, 0, 16.68, -27.59).
@@ -385,14 +405,44 @@
     return out;
   }
 
+  // ---------------------------------------------- vertical board ----------
+  // True 90-degree clockwise rotation of the Horizontal board: reuses the
+  // exact Horizontal builders/geometry inside a rotated <g>, so proportions,
+  // traced Jackson headstock, tuners, truss cover, inlays, string gauges,
+  // hitboxes, overlays and pluck animation are identical — only axes swap.
+  // translate(VIEW_H,0) rotate(90) maps (x,y) -> (VIEW_H-y, x): the box
+  // becomes VIEW_H x VIEW_W, headstock/nut at TOP, frets 1..12 DOWN,
+  // String 6 (bottom horizontally) at LEFT, String 1 at RIGHT, and fret
+  // numbers (drawn above the neck horizontally) end up on the RIGHT edge.
+  function createVerticalBoard() {
+    return `
+      <svg class="gf-neck-svg gf-neck-svg-vertical" viewBox="0 0 ${VIEW_H} ${VIEW_W}" ` +
+      `xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Guitar fretboard vertical" ` +
+      `style="color: var(--gf-text, #1f2328)">` +
+      `<g transform="translate(${VIEW_H},0) rotate(90)">` +
+      defsSvg() +
+      headstockSvg() +
+      nutSvg() +
+      boardSvg() +
+      `<g class="gf-overlay-rows" pointer-events="none"></g>` +
+      stringsSvg() +
+      `<g class="gf-overlay-anchors" pointer-events="none"></g>` +
+      `<g class="gf-overlay-found" pointer-events="none"></g>` +
+      `<g class="gf-overlay-beacon" pointer-events="none"></g>` +
+      `<g class="gf-overlay-flash" pointer-events="none"></g>` +
+      `<g class="gf-overlay-badges" pointer-events="none"></g>` +
+      hitboxSvg() +
+      `</g></svg>`;
+  }
+
   // ------------------------------------------------- vibration engine ------
   // Damped pluck: amp = maxAmp * exp(-t*6.5) * sin(t*95), ~550 ms.
   // Nut -> frettedX stays still along the tapered string line;
   // frettedX -> bridge oscillates via Q Bézier around interpolated yMid.
   const VIB_MS = 550;
-  const vibState = Object.create(null); // per-string rAF handle
 
   function makePluck(svgEl) {
+    const vibState = Object.create(null); // per-instance, per-string rAF handle
     return function pluck(stringNum, fretNum) {
       const s = Number(stringNum);
       const f = Number(fretNum);
@@ -445,6 +495,7 @@
      highlightString: number     target string badge glow + row tint
      badges: boolean             show string number badges near nut
      zoomToggle: boolean         show Fit / Zoom toolbar button
+     orientation: "horizontal" | "vertical"  (default: stored gf_orientation)
    } */
   function buildFretboard(opts) {
     const mount = opts.mount;
@@ -455,53 +506,128 @@
     const scroll = document.createElement("div");
     scroll.className = "gf-neck-scroll";
 
-    const svgMarkup =
-      `<svg class="gf-neck-svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" ` +
-      `xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Guitar fretboard" ` +
-      `style="color: var(--gf-text, #1f2328)">` +
-      defsSvg() +
-      headstockSvg() +
-      nutSvg() +
-      boardSvg() +
-      `<g class="gf-overlay-rows" pointer-events="none"></g>` +
-      stringsSvg() +
-      `<g class="gf-overlay-anchors" pointer-events="none"></g>` +
-      `<g class="gf-overlay-found" pointer-events="none"></g>` +
-      `<g class="gf-overlay-beacon" pointer-events="none"></g>` +
-      `<g class="gf-overlay-flash" pointer-events="none"></g>` +
-      `<g class="gf-overlay-badges" pointer-events="none"></g>` +
-      hitboxSvg() +
-      `</svg>`;
+    // Orientation state survives re-renders so toggles preserve beacon /
+    // anchors / found / highlight without any template-side changes.
+    let orientation = (opts.orientation === "vertical" || opts.orientation === "horizontal")
+      ? opts.orientation : getStoredOrientation();
+    let lastBeacon = opts.beacon || null;
+    let lastAnchors = opts.anchors || null;
+    let lastFound = [];
+    let lastHighlight = (opts.highlightString != null ? opts.highlightString : null);
+    let currentSvg = null;
+    let currentPluck = null;
+    let rowsG = null, anchorsG = null, foundG = null, beaconG = null, flashG = null, badgesG = null;
+    let zoomBtn = null;
 
-    scroll.innerHTML = svgMarkup;
+    function cardRootEl() {
+      return mount.closest(".gf-card") || mount.closest(".gf-stage") || mount;
+    }
+
+    function applyOrientationClasses() {
+      const r = cardRootEl();
+      const isV = orientation === "vertical";
+      r.classList.toggle("gf-vertical", isV);
+      r.classList.toggle("gf-horizontal", !isV);
+      mount.classList.toggle("gf-vertical", isV);
+      mount.classList.toggle("gf-horizontal", !isV);
+    }
+
+    // Overlay coordinates are in Horizontal space; in Vertical mode the
+    // whole <g> is rotated, so the same mapping lands correctly upright.
+    function posXY(s, f) {
+      const x = fretCenter(f);
+      return { x: x, y: stringYAtX(s, x) };
+    }
+
+    function svgMarkupFor(o) {
+      if (o === "vertical") return createVerticalBoard();
+      return `
+      <svg class="gf-neck-svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" ` +
+        `xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Guitar fretboard" ` +
+        `style="color: var(--gf-text, #1f2328)">` +
+        defsSvg() +
+        headstockSvg() +
+        nutSvg() +
+        boardSvg() +
+        `<g class="gf-overlay-rows" pointer-events="none"></g>` +
+        stringsSvg() +
+        `<g class="gf-overlay-anchors" pointer-events="none"></g>` +
+        `<g class="gf-overlay-found" pointer-events="none"></g>` +
+        `<g class="gf-overlay-beacon" pointer-events="none"></g>` +
+        `<g class="gf-overlay-flash" pointer-events="none"></g>` +
+        `<g class="gf-overlay-badges" pointer-events="none"></g>` +
+        hitboxSvg() +
+        `</svg>`;
+    }
+
+    function renderBoard() {
+      scroll.innerHTML = svgMarkupFor(orientation);
+      currentSvg = scroll.querySelector("svg");
+      currentPluck = makePluck(currentSvg);
+      rowsG = currentSvg.querySelector(".gf-overlay-rows");
+      anchorsG = currentSvg.querySelector(".gf-overlay-anchors");
+      foundG = currentSvg.querySelector(".gf-overlay-found");
+      beaconG = currentSvg.querySelector(".gf-overlay-beacon");
+      flashG = currentSvg.querySelector(".gf-overlay-flash");
+      badgesG = currentSvg.querySelector(".gf-overlay-badges");
+      if (orientation === "vertical") scroll.classList.remove("gf-zoomed");
+      if (zoomBtn) {
+        zoomBtn.textContent = scroll.classList.contains("gf-zoomed") ? "Zoom: On" : "Fit / Zoom";
+      }
+      // Replay preserved state onto the fresh SVG.
+      if (opts.badges) {
+        drawBadges(lastHighlight != null ? lastHighlight : 0);
+      }
+      if (lastHighlight != null) setHighlightString(lastHighlight);
+      if (lastBeacon) setBeacon(lastBeacon);
+      if (lastAnchors) setAnchors(lastAnchors);
+      if (lastFound && lastFound.length) setFound(lastFound);
+    }
+
+    function setOrientation(o) {
+      orientation = o === "vertical" ? "vertical" : "horizontal";
+      setStoredOrientation(orientation);
+      if (orientation === "vertical") scroll.classList.remove("gf-zoomed");
+      applyOrientationClasses();
+      orientBtn.textContent = orientation === "vertical" ? "\u27F3 Horizontal" : "\u27F3 Vertical";
+      renderBoard();
+    }
+
     mount.appendChild(toolbar);
     mount.appendChild(scroll);
 
-    const svg = scroll.querySelector("svg");
-    const pluck = makePluck(svg);
+    // ---- Orientation toggle (visible at all viewport widths) ----
+    const orientBtn = document.createElement("button");
+    orientBtn.type = "button";
+    orientBtn.className = "gf-orient-btn gf-orientation-toggle tappable";
+    orientBtn.textContent = orientation === "vertical" ? "\u27F3 Horizontal" : "\u27F3 Vertical";
+    orientBtn.addEventListener("click", () => {
+      setOrientation(orientation === "vertical" ? "horizontal" : "vertical");
+    });
+    toolbar.appendChild(orientBtn);
 
     // ---- Fit / Zoom toggle (comfortable scroll on narrow portrait) ----
     if (opts.zoomToggle) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "gf-zoom-btn gf-zoom-toggle tappable";
-      btn.textContent = "Fit / Zoom";
-      btn.addEventListener("click", () => {
+      zoomBtn = document.createElement("button");
+      zoomBtn.type = "button";
+      zoomBtn.className = "gf-zoom-btn gf-zoom-toggle tappable";
+      zoomBtn.textContent = "Fit / Zoom";
+      zoomBtn.addEventListener("click", () => {
         scroll.classList.toggle("gf-zoomed");
-        btn.textContent = scroll.classList.contains("gf-zoomed") ? "Zoom: On" : "Fit / Zoom";
+        zoomBtn.textContent = scroll.classList.contains("gf-zoomed") ? "Zoom: On" : "Fit / Zoom";
       });
-      toolbar.appendChild(btn);
+      toolbar.appendChild(zoomBtn);
     }
 
+    applyOrientationClasses();
+
     // ---- Overlays ----
-    const rowsG = svg.querySelector(".gf-overlay-rows");
-    const anchorsG = svg.querySelector(".gf-overlay-anchors");
-    const foundG = svg.querySelector(".gf-overlay-found");
-    const beaconG = svg.querySelector(".gf-overlay-beacon");
-    const flashG = svg.querySelector(".gf-overlay-flash");
-    const badgesG = svg.querySelector(".gf-overlay-badges");
+    // Overlay <g> refs (rowsG..badgesG) are assigned by renderBoard() on
+    // every (re-)render; these functions always draw into the current SVG.
 
     function setHighlightString(s) {
+      lastHighlight = (s == null ? null : s);
+      if (!rowsG) return;
       rowsG.innerHTML = "";
       badgesG.innerHTML = "";
       if (s == null) return;
@@ -509,6 +635,7 @@
     }
 
     function drawBadges(activeString) {
+      if (!badgesG) return;
       badgesG.innerHTML = "";
       const bx = 514;
       for (let s = 6; s >= 1; s--) {
@@ -528,21 +655,27 @@
     }
 
     function setBeacon(pos) {
+      lastBeacon = pos || null;
+      if (!beaconG) return;
       beaconG.innerHTML = "";
       if (!pos) return;
-      const cx = fretCenter(pos.f);
-      const cy = stringYAtX(pos.s, cx);
+      const p = posXY(pos.s, pos.f);
+      const cx = p.x;
+      const cy = p.y;
       beaconG.innerHTML =
         `<circle class="gf-beacon-halo" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="13"/>` +
         `<circle class="gf-beacon-dot" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="8.5"/>`;
     }
 
     function setAnchors(list) {
+      lastAnchors = list || null;
+      if (!anchorsG) return;
       anchorsG.innerHTML = "";
       if (!list || !list.length) return;
       for (const nb of list) {
-        const cx = fretCenter(nb.f);
-        const cy = stringYAtX(nb.s, cx);
+        const p = posXY(nb.s, nb.f);
+        const cx = p.x;
+        const cy = p.y;
         const rel = nb.relation || "unison";
         const title = rel === "unison" ? "Unison"
           : rel === "octave_up" ? "Octave above" : "Octave below";
@@ -554,24 +687,27 @@
     }
 
     function setFound(list) {
+      lastFound = list || [];
       if (!foundG) return;
       foundG.innerHTML = "";
       if (!list || !list.length) return;
       for (const pos of list) {
-        const cx = fretCenter(pos.f);
-        const cy = stringYAtX(pos.s, cx);
+        const p = posXY(pos.s, pos.f);
+        const cx = p.x;
+        const cy = p.y;
         foundG.innerHTML +=
           `<circle class="gf-found-dot" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="8.5"/>`;
       }
     }
 
     function cellFlash(s, f, correct) {
+      if (!flashG) return;
+      const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+      poly.setAttribute("class", correct ? "gf-cell-correct" : "gf-cell-wrong");
       const x0 = f === 0 ? 466 : FRET_X[f - 1];
       const x1 = f === 0 ? BOARD_X0 : (f === 12 ? BOARD_X1 : FRET_X[f]);
       const [t0, b0] = rowBandAtX(s, x0);
       const [t1, b1] = rowBandAtX(s, x1);
-      const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-      poly.setAttribute("class", correct ? "gf-cell-correct" : "gf-cell-wrong");
       poly.setAttribute("points",
         `${x0.toFixed(1)},${t0.toFixed(1)} ${x1.toFixed(1)},${t1.toFixed(1)} ${x1.toFixed(1)},${b1.toFixed(1)} ${x0.toFixed(1)},${b0.toFixed(1)}`);
       flashG.appendChild(poly);
@@ -579,25 +715,24 @@
     }
 
     // ---- Interaction ----
+    // Delegated on the persistent scroll container so clicks keep working
+    // after an orientation re-render replaces the SVG markup.
     if (opts.interactive && typeof opts.onFretClick === "function") {
-      svg.addEventListener("click", (ev) => {
+      scroll.addEventListener("click", (ev) => {
         const hit = ev.target.closest ? ev.target.closest(".fret-hitbox") : null;
         if (!hit) return;
         opts.onFretClick(Number(hit.dataset.string), Number(hit.dataset.fret));
       });
     }
 
-    // Initial overlay state.
-    if (opts.badges) drawBadges(opts.highlightString != null ? opts.highlightString : 0);
-    if (opts.highlightString != null) setHighlightString(opts.highlightString);
-    if (opts.beacon) setBeacon(opts.beacon);
-    if (opts.anchors) setAnchors(opts.anchors);
+    // Initial render (replays beacon / anchors / badges from opts).
+    renderBoard();
 
     return {
       root: mount,
-      svg,
+      get svg() { return currentSvg; },
       scroll,
-      pluck,
+      pluck: (s, f) => { if (currentPluck) currentPluck(s, f); },
       setBeacon,
       clearBeacon: () => setBeacon(null),
       setAnchors,
@@ -606,6 +741,8 @@
       clearFound: () => setFound([]),
       setHighlightString,
       cellFlash,
+      setOrientation,
+      getOrientation: () => orientation,
     };
   }
 

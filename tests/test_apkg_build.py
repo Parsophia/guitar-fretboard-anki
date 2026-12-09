@@ -168,6 +168,13 @@ def test_templates_inlined_and_anki_lifecycle_compliant(built_apkg):
         assert ".gf-card" in model["css"]
         assert ".gf-hitbox" in model["css"]
         assert "background: transparent !important" in model["css"]
+        # Vertical mode: stage/left-pad layout, zoom hidden in vertical,
+        # compact 375px pad width.
+        assert ".gf-card.gf-vertical" in model["css"]
+        assert ".gf-stage" in model["css"]
+        assert ".gf-card.gf-vertical .gf-zoom-btn" in model["css"]
+        assert ".gf-card.gf-vertical .gf-neck-scroll.gf-zoomed" in model["css"]
+        assert "width: 62px" in model["css"]
 
         tmpl = model["tmpls"][0]
         qfmt = tmpl["qfmt"]
@@ -177,6 +184,7 @@ def test_templates_inlined_and_anki_lifecycle_compliant(built_apkg):
         # Card 2 (Note to Neck, reverse) Front and both Backs MUST contain {{AudioTag}}.
         if mid_str == str(builder.NECK_TO_NOTE_MODEL_ID):
             assert "{{AudioTag}}" not in qfmt
+            assert "gf-stage" in qfmt
         else:
             assert "{{AudioTag}}" in qfmt
         assert "{{AudioTag}}" in afmt
@@ -190,6 +198,12 @@ def test_templates_inlined_and_anki_lifecycle_compliant(built_apkg):
             assert "data-neighbors" not in html
             assert "{{OctaveNeighborsJson}}" not in html or 'class="gf-neighbors"' in html
             assert "AudioController.playMidi" in html
+            assert "gf_orientation" in html
+            assert "createVerticalBoard" in html
+            # Vertical is the Horizontal artwork rotated 90deg clockwise
+            # (identical proportions/headstock), not a separate stretched board.
+            assert "rotate(90)" in html
+            assert 'viewBox="0 0 ${VIEW_H} ${VIEW_W}"' in html
             assert "tappable" in html
             assert "gf-neck-svg" in html or "buildFretboard" in html
 

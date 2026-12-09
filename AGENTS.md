@@ -1,31 +1,35 @@
 # AGENTS.md — Electric Guitar Fretboard Anki Deck
 
-## Project Context
-Build a self-contained, offline-capable interactive Anki deck (`.apkg`) for learning the electric guitar fretboard (Standard Tuning `E2 A2 D3 G3 B3 E4`, Frets `0–12`, Right-Handed Player POV, Dual Accidentals `C# / D♭`).
+## Project Overview
+Self-contained, offline-capable interactive Anki deck (`dist/electric_guitar_fretboard.apkg`) for memorizing the electric guitar fretboard (Standard Tuning `E2 A2 D3 G3 B3 E4`, Frets `0–12`, Dual Accidentals `C# / D♭`).
 
-## Already Completed (DO NOT OVERWRITE OR DELETE)
-- `scripts/01_prepare_audio.py` is complete and working.
-- `assets/processed_audio/` already contains the 37 normalized `.mp3` files (`_gtr_m40.mp3` through `_gtr_m76.mp3`). Do NOT delete, rename, or regenerate these files unless explicitly instructed.
+## Completed Pipeline (Keep Intact)
+- `scripts/01_prepare_audio.py` and the 37 normalized mono `.mp3` files in `assets/processed_audio/` (`_gtr_m40.mp3`..`_gtr_m76.mp3`) are finalized.
+- `scripts/02_generate_data.py`, `data/fretboard_data.json` (78 positions sorted `fret 0..12`, then `string 6..1`), and `tests/test_music_theory.py` are finalized.
+- Keep all existing Horizontal SVG geometry (`HEADSTOCK_D`, tapered neck, fret spacing, gradients, string shaders) intact.
 
-## Hard Technical Constraints (CRITICAL)
-1. **No Frontend Frameworks or Bundlers:** Card templates MUST use vanilla HTML5, CSS3, and ES6 JavaScript only. Never use React, Vue, Vite, Webpack, or Node/npm tools.
-2. **Inline Everything into Anki Templates:** Edit `templates/styles.css` and `templates/shared_fretboard.js` modularly, then have `scripts/03_build_apkg.py` inline CSS into `genanki.Model(css=...)` and inline JS directly inside `<script>` tags in each template HTML. Never rely on `<script src="...">` inside Anki cards.
-3. **Anki Card Lifecycle Rules:**
-   - NEVER use `DOMContentLoaded` or `window.onload`. Anki swaps `#qa` DOM content without reloading the page. Wrap template code in an IIFE `(() => { ... })()` at the bottom of the HTML template.
-   - Anki's Card Layout Previewer ("Show Both Sides") renders the Back template without running the Front first. Back-side JS MUST handle missing `sessionStorage` data gracefully.
-4. **AnkiMobile (iOS) Touch Compatibility:**
-   - Every interactive non-`<button>` element (such as clickable SVG fret hitboxes) MUST include `class="tappable"`.
-   - Use standard `click` listeners cleanly so touch devices do not double-trigger.
-5. **Anki Media & Audio Rules:**
-   - Keep the existing `_gtr_m{midi}.mp3` naming (`_gtr_m40.mp3`..`_gtr_m76.mp3`). The leading `_` prevents Anki's "Check Media" from deleting audio triggered by JS fret clicks.
-   - Place `{{AudioTag}}` (`[sound:_gtr_mXX.mp3]`) ONLY on the **Back** template so Anki Desktop/Mobile natively auto-plays on flip (and supports the `R` replay shortcut) without spoiling the Front. Do NOT call JS `audio.play()` automatically on Back load—that would double-play on top of Anki's native `[sound:...]` autoplay! Only call JS `audio.play()` on user clicks (Front 12-note pad clicks, Front fret clicks, or Back explorer clicks).
-6. **Music Theory & Orientation Rules:**
-   - String numbering: `6 = Low E (E2, MIDI 40)`, `5 = A (A2, 45)`, `4 = D (D3, 50)`, `3 = G (G3, 55)`, `2 = B (B3, 59)`, `1 = High e (E4, 64)`.
-   - Default orientation matches the standard **fretboard note chart** (Right-Handed Player POV): String `1` (High e) at the **TOP**, String `6` (Low E) at the **BOTTOM**; Angled glossy black Jackson-style headstock + Nut (`Fret 0`) on the **LEFT**, Frets `1–12` extending to the **RIGHT**.
-   - Dual accidentals ONLY: `C# / D♭`, `D# / E♭`, `F# / G♭`, `G# / A♭`, `A# / B♭`.
+## Technical Constraints
+1. **Vanilla Frontend Only:** Card templates use vanilla HTML5, CSS3, and ES6 JavaScript only. Keep verification strictly in Python (`pytest` + `scripts/03_build_apkg.py`); visual inspection in browsers/Anki is performed by the user.
+2. **Inline Everything Into Anki Templates:** Edit `templates/styles.css` and `templates/shared_fretboard.js` modularly. `scripts/03_build_apkg.py` passes `styles.css` into `genanki.Model(..., css=...)` (stripping `<!--GF:STYLES-->`) and inlines `shared_fretboard.js` inside `<script>` tags (replacing `<!--GF:SHARED_JS-->`).
+3. **Anki Card Lifecycle Safety:**
+   - Wrap `shared_fretboard.js` in a single top-level IIFE `((global) => { ... })(window)` exporting `window.GF` with zero bare top-level `const`/`let`/`class` declarations outside the IIFE, so executing Front then Back in the same WebView never throws redeclaration errors.
+   - Wrap every template's inline script in an IIFE `(() => { ... })()` placed at the bottom of the card root, scoping queries to `root` (`document.currentScript.closest(".gf-card")`).
+   - Store `{{OctaveNeighborsJson}}` inside `<script type="application/json" class="gf-neighbors">` (never inside HTML `data-*="..."` attributes) and read fields from hidden `<span data-k="...">` `.textContent`.
+4. **AnkiMobile / AnkiDroid Touch Compatibility:**
+   - All clickable SVG fret hitboxes carry `class="tappable fret-hitbox gf-hitbox"` and are rendered last on top (`fill="transparent"`, `pointer-events="all"`), while decorative SVG layers use `pointer-events="none"`.
+   - Use `<button type="button">` for UI controls and note buttons.
+5. **Audio Rules:**
+   - Audio filenames use `_gtr_m{midi}.mp3` (`40..76`). `AudioController.playMidi(midi)` prepends `(window.__GF_AUDIO_BASE || "")`.
+   - `{{AudioTag}}` sits on:
+     - `neck_to_note_back.html` (auto-plays on flip; Front is silent on load, plays on click)
+     - `note_to_neck_front.html` (auto-plays on load as an ear + note prompt; clicks also play sound)
+     - `note_to_neck_back.html` (auto-plays on flip)
+   - Back templates animate `board.pluck(target.s, target.f)` visually on load and rely on Anki's native `{{AudioTag}}` for flip playback; JS `playMidi()` fires strictly on user clicks.
+   - Use `class="gf-audio-tag"` (never duplicate `id` attributes).
+6. **Music Theory & Orientation:**
+   - Standard strings: `6 = Low E (40)`, `5 = A (45)`, `4 = D (50)`, `3 = G (55)`, `2 = B (59)`, `1 = High e (64)`.
+   - **Horizontal Mode (default):** High e (`1`) at **TOP**, Low E (`6`) at **BOTTOM**; Jackson headstock & Nut on **LEFT**, Frets `1–12` to **RIGHT**.
+   - **Vertical Mode (mobile toggle):** Upright guitar matching Horizontal rotated 90° clockwise—Jackson headstock at **TOP**, Nut below it, Frets `1–12` going **DOWN**; Low E (`6`) on **LEFT**, High e (`1`) on **RIGHT**; fret numbers `0..12` on the **RIGHT** edge.
 7. **Deterministic `genanki` Builds:**
-   - Hardcode fixed `model_id`, `deck_id`, and `genanki.guid_for(...)` keys so re-importing updates cards cleanly without creating duplicates.
-   - Order note insertion strictly by **Fret `0 → 12`**, then **String `6 → 1`** so Anki introduces 1–2 full frets (all 6 strings) per day.
-8. **Verification:**
-   - Run `pytest` after every Python/template/build change.
-   - Update and check `preview/preview_harness.html` whenever changing templates or SVG visuals.
+   - Hardcode `model_id`, `deck_id`, and `genanki.guid_for(...)` keys; insert notes in exact `FretOrder` (`00..77`).
+   - Run `pytest` after every code change.

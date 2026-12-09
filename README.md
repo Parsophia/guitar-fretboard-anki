@@ -7,9 +7,12 @@ An offline Anki deck for memorizing the notes on an electric guitar in standard 
   <img src="screenshots/vertical.png" alt="Vertical mobile card view" width="260">
 </p>
 
+Live demo:
+https://parsophia.github.io/guitar-fretboard-anki
+
 ## Getting Started
 
-1. Download `dist/electric_guitar_fretboard.apkg`.
+1. Download `dist/electric_guitar_fretboard.apkg`. or [Releases](https://github.com/Parsophia/guitar-fretboard-anki/releases)
 2. Open Anki (Desktop, AnkiMobile, or AnkiDroid) and import the file via **File → Import**.
 3. Study **`Electric Guitar Fretboard::1. Neck to Note`** and **`Electric Guitar Fretboard::2. Note to Neck`**.
 
